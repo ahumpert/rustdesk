@@ -3873,6 +3873,8 @@ impl LoginConfigHandler {
         if self.skips_saved_password() {
             lr.password.clear();
         }
+        // remotecontrol: prove we are a registered controller.
+        crate::controller_auth::sign_login(&mut lr, &self.hash.controller_nonce);
         match self.conn_type {
             ConnType::FILE_TRANSFER => lr.set_file_transfer(FileTransfer {
                 dir: self.get_remote_dir(),

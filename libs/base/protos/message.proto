@@ -86,6 +86,15 @@ message LoginRequest {
   string avatar = 17;
   bytes trusted_device_v2_token = 18;
   bool trusted_device_v2_supported = 19;
+  // remotecontrol: proof that the controller holds a registered key
+  ControllerAuth controller_auth = 1000;
+}
+
+// remotecontrol: Ed25519 signature of the controlled side's nonce
+// (see src/controller_auth.rs for the exact signed payload).
+message ControllerAuth {
+  bytes pk = 1;
+  bytes signature = 2;
 }
 
 message Terminal {
@@ -333,6 +342,8 @@ message CursorPosition {
 message Hash {
   string salt = 1;
   string challenge = 2;
+  // remotecontrol: random nonce the controller must sign
+  bytes controller_nonce = 1000;
 }
 
 enum ClipboardFormat {

@@ -2507,6 +2507,12 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
 }
 
 pub fn load_custom_client() {
+    load_custom_client_();
+    // remotecontrol: compiled-in settings always win over custom.txt.
+    crate::controller_auth::apply_builtin_config();
+}
+
+fn load_custom_client_() {
     #[cfg(debug_assertions)]
     if let Ok(data) = std::fs::read_to_string("./custom.txt") {
         read_custom_client(data.trim());

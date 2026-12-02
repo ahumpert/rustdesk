@@ -156,6 +156,14 @@ pub fn core_main() -> Option<CoreMainAction> {
         } else if args[0] == "--build-date" {
             println!("{}", crate::BUILD_DATE);
             return None;
+        } else if args[0] == "--controller-pubkey" {
+            // remotecontrol: print this device's key for the allowlist
+            let pk = crate::controller_auth::my_public_key();
+            let fp = crate::controller_auth::fingerprint(
+                &hbb_common::base64::decode(&pk).unwrap_or_default(),
+            );
+            println!("{}\n(fingerprint {})", pk, fp);
+            return None;
         }
     }
     #[cfg(windows)]

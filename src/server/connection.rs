@@ -546,6 +546,7 @@ impl Connection {
         let hash = Hash {
             salt,
             challenge: Config::get_auto_password(6),
+            controller_nonce: crate::controller_auth::new_nonce().into(),
             ..Default::default()
         };
         let (tx_from_cm_holder, mut rx_from_cm) = mpsc::unbounded_channel::<ipc::Data>();
@@ -2904,7 +2905,20 @@ impl Connection {
             }
         }
         // After handling CloseReason messages, proceed to process other message types
-        if let Some(message::Union::LoginRequest(lr)) = msg.union {
+        if let Some(message::Union::LoginRequest(mut lr)) = msg.union {
+            // remotecontrol: only registered controllers get as far as the
+            // accept dialog.
+            match crate::controller_auth::verify_login(&lr, &self.hash.controller_nonce) {
+                Ok(name) => {
+                    lr.my_name = format!("{} ✔ {}", name, lr.my_name);
+                }
+                Err(err) => {
+                    log::warn!("Rejected login from {} ({}): {}", lr.my_id, self.ip, err);
+                    self.send_login_error(err).await;
+                    sleep(1.).await;
+                    return false;
+                }
+            }
             if !self.check_login_scope(&lr).await {
                 return false;
             }
@@ -3146,6 +3160,13 @@ impl Connection {
                 }
             }
         } else if let Some(message::Union::SwitchSidesResponse(_s)) = msg.union {
+            // remotecontrol: switching sides authorizes without a LoginRequest
+            // and thus without the controller check, so it is disabled.
+            if !_s.uuid.is_empty() {
+                log::warn!("Rejected switch sides response (disabled in this build)");
+                self.send_login_error("Connection not allowed").await;
+                return false;
+            }
             #[cfg(feature = "flutter")]
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             if let Some(lr) = _s.lr.clone().take() {
