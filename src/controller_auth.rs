@@ -95,9 +95,36 @@ fn signed_payload(nonce: &[u8], target_id: &str, controller_id: &str) -> Vec<u8>
     v
 }
 
+/// Public key as it is stored in the config file, if any.
+fn stored_public_key() -> Option<Vec<u8>> {
+    #[derive(serde_derive::Deserialize)]
+    struct OnlyKeyPair {
+        #[serde(default)]
+        key_pair: (Vec<u8>, Vec<u8>),
+    }
+    let text = std::fs::read_to_string(Config::file()).ok()?;
+    let c: OnlyKeyPair = hbb_common::toml::from_str(&text).ok()?;
+    (!c.key_pair.1.is_empty()).then_some(c.key_pair.1)
+}
+
 /// This device's controller public key (base64), for registering it.
-pub fn my_public_key() -> String {
-    base64::encode(&Config::get_key_pair().1)
+///
+/// `Config::get_key_pair()` stores a newly generated pair in a background
+/// thread. A short-lived CLI process would exit before that thread writes it,
+/// and every call would print a different, never-saved key. So wait until the
+/// key is on disk and only then return it.
+pub fn my_public_key() -> Result<String, String> {
+    let pk = Config::get_key_pair().1;
+    for _ in 0..100 {
+        if stored_public_key().as_deref() == Some(&pk[..]) {
+            return Ok(base64::encode(&pk));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    Err(format!(
+        "key was not saved to {} (no write permission?)",
+        Config::file().display()
+    ))
 }
 
 /// Controller side: sign the nonce from the peer's `Hash` into the login

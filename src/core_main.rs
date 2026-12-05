@@ -158,11 +158,15 @@ pub fn core_main() -> Option<CoreMainAction> {
             return None;
         } else if args[0] == "--controller-pubkey" {
             // remotecontrol: print this device's key for the allowlist
-            let pk = crate::controller_auth::my_public_key();
-            let fp = crate::controller_auth::fingerprint(
-                &hbb_common::base64::decode(&pk).unwrap_or_default(),
-            );
-            println!("{}\n(fingerprint {})", pk, fp);
+            match crate::controller_auth::my_public_key() {
+                Ok(pk) => {
+                    let fp = crate::controller_auth::fingerprint(
+                        &hbb_common::base64::decode(&pk).unwrap_or_default(),
+                    );
+                    println!("{}\n(fingerprint {})", pk, fp);
+                }
+                Err(e) => eprintln!("error: {}", e),
+            }
             return None;
         }
     }
