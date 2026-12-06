@@ -12,8 +12,18 @@
 
 name: remotecontrol Windows-Client
 
+# Nur workflow_dispatch reicht nicht: GitHub zeigt solche Workflows erst an, wenn sie im
+# Standard-Branch (master) liegen. master soll aber upstream bleiben (ein Push dort startet die
+# ganze RustDesk-CI). Deshalb zusätzlich bei Push auf unsere eigenen Branches.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - "feature/**"
+      - "bugfix/**"
+      - "release/**"
+    paths-ignore:
+      - "**.md"
 
 permissions:
   contents: read
