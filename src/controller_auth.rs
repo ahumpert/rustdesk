@@ -58,6 +58,14 @@ const FORCED_BUILTIN_SETTINGS: &[(&str, &str)] = &[
     ("allow-logon-screen-password", "N"),
 ];
 
+/// Hard options (read via `is_some_hard_opton`, never from the user's config).
+const FORCED_HARD_SETTINGS: &[(&str, &str)] = &[
+    // Portable only: no "Install" card, `--install`/`--silent-install`/`--update`
+    // are ignored. An installed copy would run as a second instance with the
+    // same ID and key next to the portable one.
+    ("disable-installation", "Y"),
+];
+
 /// Apply the compiled-in configuration. Called after `load_custom_client()`
 /// so it wins over a `custom.txt` too.
 pub fn apply_builtin_config() {
@@ -75,6 +83,11 @@ pub fn apply_builtin_config() {
     let mut builtin = config::BUILTIN_SETTINGS.write().unwrap();
     for (k, v) in FORCED_BUILTIN_SETTINGS {
         builtin.insert((*k).to_owned(), (*v).to_owned());
+    }
+    drop(builtin);
+    let mut hard = config::HARD_SETTINGS.write().unwrap();
+    for (k, v) in FORCED_HARD_SETTINGS {
+        hard.insert((*k).to_owned(), (*v).to_owned());
     }
 }
 
@@ -328,5 +341,12 @@ mod tests {
         assert_eq!(list[0].name, "arndt-mac");
         assert_eq!(list[1].name, fingerprint(&pk2.0));
         assert!(parse_allowlist("garbage,x=notbase64").is_empty());
+    }
+
+    #[test]
+    fn builtin_config_disables_installation() {
+        apply_builtin_config();
+        assert!(config::is_disable_installation());
+        assert_eq!(config::Config::get_option("approve-mode"), "click");
     }
 }
